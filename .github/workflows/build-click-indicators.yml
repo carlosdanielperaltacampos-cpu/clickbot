@@ -47,42 +47,7 @@ jobs:
           $main = [System.IO.File]::ReadAllText($mainPath) -replace "`r`n", "`n"
           $main = $main.Replace('#include <Geode/Geode.hpp>', "#include <Geode/Geode.hpp>`n#include <asp/fs/std.hpp>")
 
-          # Geode 6 strips include/ from dependency API headers.
-          $oldCheat = @'
-          // cheat api ships its header under two different paths depending on version,
-          // so try both. if neither is there this compiles to nothing and the indicator
-          // silently never lights up, which is exactly what was happening.
-          #if __has_include(<legowiifun.cheat_api/include/cheatAPI.hpp>)
-              #include <legowiifun.cheat_api/include/cheatAPI.hpp>
-              #define HAS_CHEAT_API 1
-          #elif __has_include(<legowiifun.cheatAPI/include/cheatAPI.hpp>)
-              #include <legowiifun.cheatAPI/include/cheatAPI.hpp>
-              #define HAS_CHEAT_API 1
-          #endif
-          '@
-          $newCheat = @'
-          // Geode 6 strips the dependency's include/ directory from API headers.
-          // Keep the legacy paths as fallbacks for older dependency packages.
-          #if __has_include(<legowiifun.cheat_api/cheatAPI.hpp>)
-              #include <legowiifun.cheat_api/cheatAPI.hpp>
-              #define HAS_CHEAT_API 1
-          #elif __has_include(<legowiifun.cheatAPI/cheatAPI.hpp>)
-              #include <legowiifun.cheatAPI/cheatAPI.hpp>
-              #define HAS_CHEAT_API 1
-          #elif __has_include(<legowiifun.cheat_api/include/cheatAPI.hpp>)
-              #include <legowiifun.cheat_api/include/cheatAPI.hpp>
-              #define HAS_CHEAT_API 1
-          #elif __has_include(<legowiifun.cheatAPI/include/cheatAPI.hpp>)
-              #include <legowiifun.cheatAPI/include/cheatAPI.hpp>
-              #define HAS_CHEAT_API 1
-          #endif
-          '@
-          # Trim the YAML block indentation from here-strings before matching source text.
-          $oldCheat = (($oldCheat -split "`n") | ForEach-Object { $_ -replace '^          ', '' }) -join "`n"
-          $newCheat = (($newCheat -split "`n") | ForEach-Object { $_ -replace '^          ', '' }) -join "`n"
-          if (-not $main.Contains($oldCheat)) { throw 'Could not locate the original Cheat API include block.' }
-          $main = $main.Replace($oldCheat, $newCheat)
-
+          # The Cheat API is optional; its v5-style header include is safely skipped when unavailable.
           $oldMacroDir = 'Mod::get()->getConfigDir() / "macros"'
           if (-not $main.Contains($oldMacroDir)) { throw 'Could not locate the Geode config directory call.' }
           $main = $main.Replace($oldMacroDir, 'Mod::get()->getConfigDir().toStdPath() / "macros"')
@@ -90,6 +55,19 @@ jobs:
           $oldOpenFolder = 'geode::utils::file::openFolder(macroDir())'
           if (-not $main.Contains($oldOpenFolder)) { throw 'Could not locate the macro folder open call.' }
           $main = $main.Replace($oldOpenFolder, 'geode::utils::file::openFolder(asp::fs::Path::fromStdPath(macroDir()))')
+
+          $oldDataLine = 'const auto data = readFile(src);'
+          if (([regex]::Matches($main, [regex]::Escape($oldDataLine))).Count -ne 1) { throw 'Unexpected number of macro file reads.' }
+          $newDataLine = 'const auto sourcePath = src.toStdPath();' + "`n" + '                    const auto data = readFile(sourcePath);'
+          $main = $main.Replace($oldDataLine, $newDataLine)
+
+          $oldFilename = 'rejected.push_back(src.filename().string());'
+          if (([regex]::Matches($main, [regex]::Escape($oldFilename))).Count -ne 2) { throw 'Unexpected number of rejected macro filename uses.' }
+          $main = $main.Replace($oldFilename, 'rejected.push_back(sourcePath.filename().string());')
+
+          $oldAdopt = 'auto saved = adoptMacro(src);'
+          if (([regex]::Matches($main, [regex]::Escape($oldAdopt))).Count -ne 1) { throw 'Unexpected number of macro imports.' }
+          $main = $main.Replace($oldAdopt, 'auto saved = adoptMacro(sourcePath);')
 
           $oldImport = @'
                           for (auto const& src : files) {

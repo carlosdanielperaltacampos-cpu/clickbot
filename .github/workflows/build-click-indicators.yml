@@ -34,7 +34,13 @@ jobs:
           $manifest = Get-Content -Raw $manifestPath | ConvertFrom-Json
           $manifest.geode = '6.1.0'
           $manifest.gd = [PSCustomObject]@{ win = '2.2091' }
-          $manifest.version = 'v7.4.1'
+          $manifest.version = 'v7.5.0'
+          $manifest.description = 'Shows macro click indicators and can optionally play a matching macro with a bounded timing buffer and calibration. Reads .gdr2, .gdr, .xd and .slc.'
+
+          $manifest.settings | Add-Member -MemberType NoteProperty -Name 'auto-play' -Force -Value ([PSCustomObject]@{ name = 'Auto-play macro'; description = 'Opt-in playback of the selected or matching macro. Use local practice/testing; playback is not guaranteed to be accepted by leaderboards.'; type = 'bool'; default = $false })
+          $manifest.settings | Add-Member -MemberType NoteProperty -Name 'auto-play-offset-ms' -Force -Value ([PSCustomObject]@{ name = 'Auto-play timing offset (ms)'; description = 'Shifts macro input timing. Negative sends earlier; positive sends later.'; type = 'int'; default = 0; min = -100; max = 100 })
+          $manifest.settings | Add-Member -MemberType NoteProperty -Name 'auto-play-buffer-ms' -Force -Value ([PSCustomObject]@{ name = 'Auto-play recovery buffer (ms)'; description = 'Maximum timing drift tolerated for recovery. Large hitches stop playback instead of bursting many inputs at once.'; type = 'int'; default = 25; min = 0; max = 120 })
+          $manifest.settings | Add-Member -MemberType NoteProperty -Name 'auto-play-calibration' -Force -Value ([PSCustomObject]@{ name = 'Auto-calibrate playback timing'; description = 'Learns average frame-boundary error and compensates within the configured buffer.'; type = 'bool'; default = $true })
           $cheatDependency = $manifest.dependencies.'legowiifun.cheat_api'
           if ($null -ne $cheatDependency) {
             $cheatDependency.version = '>=1.2.4'

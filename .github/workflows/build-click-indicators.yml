@@ -69,33 +69,6 @@ jobs:
           if (([regex]::Matches($main, [regex]::Escape($oldAdopt))).Count -ne 1) { throw 'Unexpected number of macro imports.' }
           $main = $main.Replace($oldAdopt, 'auto saved = adoptMacro(sourcePath);')
 
-          $oldImport = @'
-                          for (auto const& src : files) {
-                              const auto data = readFile(src);
-                              if (data.empty() || !fmts::parseAny(data)) {
-                                  rejected.push_back(src.filename().string());
-                                  continue;
-                              }
-                              auto saved = adoptMacro(src);
-                              if (saved.empty()) rejected.push_back(src.filename().string());
-                              else               added.push_back(std::move(saved));
-                          }
-          '@
-          $newImport = @'
-                          for (auto const& src : files) {
-                              const auto sourcePath = src.toStdPath();
-                              const auto data = readFile(sourcePath);
-                              if (data.empty() || !fmts::parseAny(data)) {
-                                  rejected.push_back(sourcePath.filename().string());
-                                  continue;
-                              }
-                              auto saved = adoptMacro(sourcePath);
-                              if (saved.empty()) rejected.push_back(sourcePath.filename().string());
-                              else               added.push_back(std::move(saved));
-                          }
-          '@
-          if (-not $main.Contains($oldImport)) { throw 'Could not locate the file picker result loop.' }
-          $main = $main.Replace($oldImport, $newImport)
 
           [System.IO.File]::WriteAllText($mainPath, $main, [System.Text.UTF8Encoding]::new($false))
           Write-Host 'Applied Geode 6 / GD 2.2091 compatibility edits.'

@@ -116,8 +116,6 @@ jobs:
                               else               added.push_back(std::move(saved));
                           }
           '@
-          $oldImport = (($oldImport -split "`n") | ForEach-Object { $_ -replace '^                          ', '' }) -join "`n"
-          $newImport = (($newImport -split "`n") | ForEach-Object { $_ -replace '^                          ', '' }) -join "`n"
           if (-not $main.Contains($oldImport)) { throw 'Could not locate the file picker result loop.' }
           $main = $main.Replace($oldImport, $newImport)
 

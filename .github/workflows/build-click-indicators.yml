@@ -51,6 +51,7 @@ jobs:
           $oldMacroDir = 'Mod::get()->getConfigDir() / "macros"'
           if (-not $main.Contains($oldMacroDir)) { throw 'Could not locate the Geode config directory call.' }
           $main = $main.Replace($oldMacroDir, 'Mod::get()->getConfigDir().toStdPath() / "macros"')
+          $main = $main.Replace('Mod::get()->getConfigDir().toStdPath() / "macros"', 'Mod::get()->getConfigDir().toStdPath().unwrap() / "macros"')
 
           $oldOpenFolder = 'geode::utils::file::openFolder(macroDir())'
           if (-not $main.Contains($oldOpenFolder)) { throw 'Could not locate the macro folder open call.' }
@@ -68,6 +69,20 @@ jobs:
           $oldAdopt = 'auto saved = adoptMacro(src);'
           if (([regex]::Matches($main, [regex]::Escape($oldAdopt))).Count -ne 1) { throw 'Unexpected number of macro imports.' }
           $main = $main.Replace($oldAdopt, 'auto saved = adoptMacro(sourcePath);')
+
+          # Geometry Dash 2.2091 changed PlayLayer::init: useReplay is no longer an argument.
+          $oldInit = 'bool init(GJGameLevel* level, bool useReplay, bool dontCreateObjects) {'
+          if (-not $main.Contains($oldInit)) { throw 'Could not locate the old PlayLayer init hook signature.' }
+          $main = $main.Replace($oldInit, 'bool init(GJGameLevel* level, bool dontCreateObjects) {')
+
+          $oldBaseInit = 'PlayLayer::init(level, useReplay, dontCreateObjects)'
+          if (-not $main.Contains($oldBaseInit)) { throw 'Could not locate the old PlayLayer base init call.' }
+          $main = $main.Replace($oldBaseInit, 'PlayLayer::init(level, dontCreateObjects)')
+
+          # In 2.2091 the current checkpoint accessor is getLastCheckpoint().
+          $oldCheckpoint = '!this->m_currentCheckpoint'
+          if (-not $main.Contains($oldCheckpoint)) { throw 'Could not locate the old checkpoint member check.' }
+          $main = $main.Replace($oldCheckpoint, '!this->getLastCheckpoint()')
 
 
           [System.IO.File]::WriteAllText($mainPath, $main, [System.Text.UTF8Encoding]::new($false))
